@@ -12,8 +12,8 @@ android {
         applicationId = "com.cyber.warframeprofile"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.6"
+        versionCode = 8
+        versionName = "1.7"
         // Python 3.12 no Chaquopy não tem 32 bits; celulares atuais são arm64
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
