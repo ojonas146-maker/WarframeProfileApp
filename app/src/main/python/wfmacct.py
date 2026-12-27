@@ -261,6 +261,34 @@ def _v1(path):
     return j.get("payload") or {}
 
 
+def _v1_post(path, body):
+    tok = _token()
+    if not tok:
+        raise WfmError("Você não entrou no warframe.market.", 401)
+    code, hd, j = _http("POST", API1 + path, tok, body, "JWT", V1H)
+    if code in (401, 403):
+        raise WfmError("Sessão do warframe.market expirada. Entre de novo.", 401)
+    if code >= 400:
+        raise WfmError(_err(j, "warframe.market respondeu %d" % code), code)
+    return j.get("payload") or {}
+
+
+def send_message(cid, text):
+    if not re.fullmatch(r"[0-9a-zA-Z]{8,40}", str(cid or "")):
+        raise WfmError("ID de conversa inválido.")
+    text = str(text or "").strip()
+    if not text:
+        raise WfmError("Mensagem vazia.")
+    if len(text) > 2000:
+        raise WfmError("Mensagem muito longa (máx. 2000 caracteres).")
+    try:
+        return {"ok": True, "result": _v1_post("/im/chats/" + cid, {"message": text})}
+    except WfmError as e:
+        if e.code not in (404, 405):
+            raise
+        return {"ok": True, "result": _v1_post("/im/chats/" + cid + "/messages", {"message": text})}
+
+
 def _strip(h):
     import html
     return html.unescape(re.sub(r"<[^>]+>", "", h or "")).strip()
@@ -388,6 +416,8 @@ def handle_post(path, j):
     if path == "/api/wfm/login":
         login_password((j.get("email") or "").strip(), j.get("password") or "")
         return status()
+    if path == "/api/wfm/chat/send":
+        return send_message(j.get("id"), j.get("text"))
     if path == "/api/wfm/logout":
         logout()
         return {"ok": True}
