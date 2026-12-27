@@ -856,11 +856,22 @@ VIEWS.mercado = async el => {
   };
   $("#mchats").onclick = async e => {
     const r = e.target.closest(".mchat"); if (!r) return;
-    openModal(`<div class="m-head"><div><h2 style="font-size:20px">${esc(r.dataset.name)}</h2><div class="mut">Histórico (somente leitura)</div></div></div><div id="thr" class="thr"><div class="empty">Carregando…</div></div>`);
-    try {
+    openModal(`<div class="m-head"><div><h2 style="font-size:20px">${esc(r.dataset.name)}</h2><div class="mut">Conversa do warframe.market</div></div></div><div id="thr" class="thr"><div class="empty">Carregando…</div></div><div class="mbox" style="display:flex;gap:8px;margin-top:10px"><input class="inp" id="thr-inp" placeholder="Responder…" autocomplete="off" style="flex:1"><button class="pill on" id="thr-send">Enviar</button></div><div id="thr-err" class="mkerr" hidden></div>`);
+    const drawThr = async () => {
       const M = await jf(`/api/wfm/chat?id=${encodeURIComponent(r.dataset.id)}&peer=${encodeURIComponent(r.dataset.peer)}`);
       if ($("#thr")) { $("#thr").innerHTML = M.length ? M.map(m => `<div class="bub ${m.mine ? "me" : ""}">${br(m.text)}<small>${esc(String(m.time || "").replace("T", " ").slice(0, 16))}</small></div>`).join("") : '<div class="empty">Sem mensagens.</div>'; $("#thr").scrollTop = 1e6; }
-    } catch (er) { if ($("#thr")) $("#thr").innerHTML = `<div class="mkerr">${esc(er.message)}</div>`; }
+    };
+    const sendThr = async () => {
+      const inp = $("#thr-inp"), btn = $("#thr-send"), err = $("#thr-err");
+      const text = inp.value.trim(); if (!text) return;
+      btn.disabled = true; err.hidden = true;
+      try { await post("/api/wfm/chat/send", { id: r.dataset.id, text }); inp.value = ""; await drawThr(); loadChats(); }
+      catch (er) { err.textContent = er.message; err.hidden = false; }
+      btn.disabled = false; inp.focus();
+    };
+    $("#thr-send").onclick = sendThr;
+    $("#thr-inp").onkeydown = e => { if (e.key === "Enter") sendThr(); };
+    try { await drawThr(); } catch (er) { if ($("#thr")) $("#thr").innerHTML = `<div class="mkerr">${esc(er.message)}</div>`; }
   };
   $("#mdiag").onclick = async () => {
     $("#mdbg").innerHTML = '<div class="empty">Consultando…</div>';
