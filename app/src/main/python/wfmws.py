@@ -14,13 +14,16 @@ _stop = threading.Event()
 
 
 class _WS:
-    def __init__(self, host, port, tls, path, origin, proto):
+    def __init__(self, host, port, tls, path, origin, proto, cookie=""):
         raw = socket.create_connection((host, port), timeout=20)
         self.s = ssl.create_default_context().wrap_socket(raw, server_hostname=host) if tls else raw
         key = base64.b64encode(os.urandom(16)).decode()
+        extra = ("Sec-WebSocket-Protocol: %s\r\n" % proto) if proto else ""
+        if cookie:
+            extra += "Cookie: %s\r\n" % cookie
         self.s.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\n"
-                        "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: %s\r\nOrigin: %s\r\nUser-Agent: %s\r\n\r\n"
-                        % (path, host, key, proto, origin, UA)).encode())
+                        "Sec-WebSocket-Version: 13\r\n%sOrigin: %s\r\nUser-Agent: %s\r\n\r\n"
+                        % (path, host, key, extra, origin, UA)).encode())
         buf = b""
         while b"\r\n\r\n" not in buf:
             c = self.s.recv(4096)
