@@ -274,6 +274,7 @@ def _v1_post(path, body):
 
 
 def send_message(cid, text):
+    """Envia pelo WebSocket (o site usa @WS/chats/SEND_MESSAGE; POST HTTP não existe)."""
     if not re.fullmatch(r"[0-9a-zA-Z]{8,40}", str(cid or "")):
         raise WfmError("ID de conversa inválido.")
     text = str(text or "").strip()
@@ -281,12 +282,56 @@ def send_message(cid, text):
         raise WfmError("Mensagem vazia.")
     if len(text) > 2000:
         raise WfmError("Mensagem muito longa (máx. 2000 caracteres).")
+    tok = _token()
+    if not tok:
+        raise WfmError("Você não entrou no warframe.market.", 401)
+    import secrets as _sec
+    import wfmws
+    temp_id = _sec.token_hex(12)
+    payload = {"chat_id": cid, "message": text, "temp_id": temp_id}
+    host, port, tls = wfmws.TARGET
+    ws = wfmws._WS(host, port, tls, wfmws.PATH, "https://warframe.market", "wfm")
     try:
-        return {"ok": True, "result": _v1_post("/im/chats/" + cid, {"message": text})}
-    except WfmError as e:
-        if e.code not in (404, 405):
-            raise
-        return {"ok": True, "result": _v1_post("/im/chats/" + cid + "/messages", {"message": text})}
+        ws.send(json.dumps({"route": "@wfm|cmd/auth/signIn", "payload": {"token": tok}}))
+        deadline = time.time() + 20
+        authed = sent = False
+        while time.time() < deadline:
+            m = ws.recv(2.0)
+            if m is None:
+                if authed and not sent:
+                    ws.send(json.dumps({"route": "@WS/chats/SEND_MESSAGE", "payload": payload}))
+                    sent = True
+                continue
+            if m[0] == 0x8:
+                break
+            if m[0] != 0x1:
+                continue
+            raw = m[1].decode("utf-8", "ignore")
+            try:
+                j = json.loads(raw)
+            except Exception:
+                continue
+            route = str(j.get("route") or j.get("type") or "")
+            if "signIn:ok" in route or route.endswith("auth/signIn:ok"):
+                authed = True
+                if not sent:
+                    ws.send(json.dumps({"route": "@WS/chats/SEND_MESSAGE", "payload": payload}))
+                    sent = True
+                continue
+            if temp_id in raw or "MESSAGE_SENT" in route or "NEW_MESSAGE" in route:
+                return {"ok": True, "ack": route}
+            if "error" in route.lower() and sent:
+                raise WfmError("warframe.market recusou o envio (%s)." % route, 502)
+        if sent:
+            # sem ack: confere se a mensagem entrou no histórico
+            time.sleep(1)
+            ms = _v1("/im/chats/" + cid).get("messages") or []
+            if any(_txt(x) == text for x in ms[-5:]):
+                return {"ok": True, "ack": "historico"}
+            raise WfmError("Envio sem confirmação do warframe.market.", 502)
+        raise WfmError("Não consegui autenticar no WebSocket do warframe.market.", 502)
+    finally:
+        ws.close()
 
 
 def _strip(h):
