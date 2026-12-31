@@ -1,9 +1,94 @@
 "use strict";
-const APP_VERSION = "2026.11.01-app1";
+const APP_VERSION = "2026.12.31-app2";
 /* ================================================================ utilidades */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const fmt = n => (n == null ? "—" : Number(n).toLocaleString("pt-BR"));
+const LANG = (() => { try { return localStorage.getItem("wf_lang") === "en" ? "en" : "pt"; } catch { return "pt"; } })();
+const fmt = n => (n == null ? "—" : Number(n).toLocaleString(LANG === "en" ? "en-US" : "pt-BR"));
+/* i18n: dicionário PT->EN aplicado nos textos renderizados quando o idioma é inglês.
+   Nomes de itens/jogadores não estão no dicionário e passam intactos. */
+const I18N = {
+  "Perfil": "Profile", "Conta": "Account", "Armas": "Weapons", "Companheiros": "Companions", "Veículos": "Vehicles",
+  "Relíquias": "Relics", "Inventário": "Inventory", "Mercado": "Market", "Sindicatos": "Syndicates", "Missões": "Missions",
+  "Configurações": "Settings", "Resumo": "Summary", "Equipamento": "Equipment", "Inimigos": "Enemies",
+  "Carregando…": "Loading…", "Carregando perfil público…": "Loading public profile…",
+  "Seu perfil público do Warframe": "Your public Warframe profile", "Perfil público": "Public profile",
+  "Ver perfil completo →": "View full profile →", "Alterar ou remover ID": "Change or remove ID",
+  "Conectar": "Connect", "Atualizar": "Update", "Remover": "Remove", "Buscar…": "Search…", "Buscar inimigo…": "Search enemy…",
+  "Informações básicas": "Basic Information", "Nome": "Name", "Conta criada": "Account created", "Criado em": "Created",
+  "Tempo jogado": "Time Played", "h jogadas": "hrs played", "Clã": "Guild", "Pickups totais": "Total Pickups",
+  "Mortes": "Deaths", "Revives": "Revives", "Créditos ganhos": "Credit Income", "Cipher médio": "Avg Cipher",
+  "Missões concluídas": "Missions completed", "falhas": "failed", "abandonadas": "quit", "headshots": "headshots",
+  "kills por morte": "kills per death", "na conta toda": "lifetime", "de cura": "healing done",
+  "Itens com XP": "Items with XP", "objetos destruídos": "objects destroyed", "Ciphers": "Ciphers", "falhos": "failed",
+  "Scans": "Scans", "peixes": "fish", "pickups": "pickups", "Kills corpo a corpo": "Melee kills",
+  "Loadout equipado": "Equipped loadout", "Warframes mais usados": "Most used Warframes",
+  "Armas com mais kills": "Weapons with most kills", "Habilidades mais usadas": "Top Abilities",
+  "Intrínsecos do Railjack": "Railjack Intrinsics", "Intrínsecos do Drifter": "Drifter Intrinsics",
+  "Standing diário disponível": "Daily standing available", "Extras da conta": "Account extras",
+  "Alinhamento": "Alignment", "Neutro": "Neutral", "Sol": "Sun", "Lua": "Moon", "Sabedoria": "Wisdom",
+  "Marcas de morte ativas": "Active death marks", "Focus diário restante": "Daily Focus remaining",
+  "Desafios registrados": "Tracked challenges", "Rank de Conclave": "Conclave rank",
+  "Lunaro (V/D)": "Lunaro (W/L)", "Gols no Lunaro": "Lunaro goals", "Recordes": "Records",
+  "Circuito do Dojo": "Dojo obstacle course", "Corrida K-Drive (pistas)": "K-Drive races (tracks)",
+  "Primária": "Primary", "Secundária": "Secondary", "Companheiro": "Companion", "Sentinela": "Sentinel",
+  "Arma de sentinela": "Sentinel weapon", "Necramech": "Necramech", "Outro": "Other",
+  "Horas": "Hours", "Assists": "Assists", "Afinidade": "Affinity", "de afinidade": "affinity",
+  "Nada por aqui.": "Nothing here.", "itens": "items", "inimigos": "enemies", "kills no total": "kills total",
+  "Idioma": "Language", "Português": "Portuguese", "Inglês": "English",
+  "Dados do jogo": "Game data", "Preços do warframe.market": "warframe.market prices", "Perfil do mercado": "Market profile",
+  "Dados do jogo, preços e perfil do mercado": "Game data, prices and market profile",
+  "Renovar os preços a cada": "Refresh prices every", "3 horas": "3 hours", "6 horas": "6 hours", "12 horas": "12 hours",
+  "24 horas (padrão)": "24 hours (default)", "3 dias": "3 days", "7 dias": "7 days",
+  "Atualizar todos agora": "Refresh all now", "Em jogo": "In game", "Invisível": "Invisible", "Desligado": "Off",
+  "Perfil do Tenno": "Tenno Profile", "Última região": "Last region", "Nós jogados": "Nodes played",
+  "Itens no rank 30": "Items at rank 30", "Formas aplicadas": "Formas applied", "Recursos": "Resources",
+  "Créditos": "Credits", "Platina": "Platinum", "Endo": "Endo", "Formas em uso": "Formas in use",
+  "aplicadas em equipamentos": "applied to equipment", "no inventário": "in inventory",
+  "Trocas": "Trades", "Presentes": "Gifts", "restantes hoje": "remaining today", "Coleção": "Collection",
+  "ver todos →": "view all →", "Destaques": "Highlights", "Archon Shards instalados": "Archon Shards installed",
+  "unidades no inventário": "units in inventory", "Boosters ativos": "Active boosters",
+  "Nenhum booster ativo no momento.": "No active boosters right now.", "itens no rank máximo": "items at max rank",
+  "Clã vinculada": "Clan linked", "Conta criada em": "Account created on",
+};
+const I18N_RE = [
+  [/^Conta criada em (.+)$/, "Account created on $1"],
+  [/^Clã (.+)$/, "Guild $1"],
+  [/^([\d.,]+) h jogadas$/, "$1 hrs played"],
+  [/^([\d.,]+) falhas · ([\d.,]+) abandonadas$/, "$1 failed · $2 quit"],
+  [/^([\d.,]+) kills por morte$/, "$1 kills per death"],
+  [/^([\d.,]+) de cura$/, "$1 healing done"],
+  [/^([\d.,]+) objetos destruídos$/, "$1 objects destroyed"],
+  [/^([\d.,]+) falhos$/, "$1 failed"],
+  [/^([\d.,]+) peixes · ([\d.,]+) pickups$/, "$1 fish · $2 pickups"],
+  [/^([\d.,]+) h · ([\d.,]+) kills$/, "$1 h · $2 kills"],
+  [/^([\d.,]+) kills · ([\d.,]+) h$/, "$1 kills · $2 h"],
+  [/^Mostrar mais \(([\d.,]+)\)$/, "Show more ($1)"],
+  [/^([\d.,]+) itens$/, "$1 items"],
+  [/^([\d.,]+) inimigos · ([\d.,]+) kills no total$/, "$1 enemies · $2 kills total"],
+  [/^há ([\d.,]+) anos$/, "$1 years ago"],
+];
+let _i18nBusy = false;
+function applyI18n(root = document.body) {
+  if (LANG !== "en" || !root || _i18nBusy) return;
+  _i18nBusy = true;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
+  for (const n of nodes) {
+    const raw = n.nodeValue, t = raw.trim(); if (!t) continue;
+    let out = I18N[t];
+    if (!out) for (const [re, rep] of I18N_RE) if (re.test(t)) { out = t.replace(re, rep); break; }
+    if (out && out !== t) n.nodeValue = raw.replace(t, out);
+  }
+  $$("input[placeholder], select", root === document.body ? document : root).forEach(el => {
+    if (el.placeholder && I18N[el.placeholder]) el.placeholder = I18N[el.placeholder];
+  });
+  _i18nBusy = false;
+}
+if (LANG === "en") {
+  document.documentElement.lang = "en";
+  new MutationObserver(() => applyI18n()).observe(document.body, { childList: true, subtree: true });
+}
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const _c = {};
 const get = u => (_c[u] ??= fetch(u).then(r => {
@@ -265,7 +350,30 @@ VIEWS.conta = async el => {
   const TAB = {
     resumo: (b, p) => {
       const kd = p.deaths ? p.kills / p.deaths : null, mt = p.missions.done + p.missions.failed + p.missions.quit;
-      b.innerHTML = `<div class="grid g-stats">
+      const kv = (l, v) => v == null || v === "" ? "" : `<div class="row"><span class="t">${l}</span><span class="n">${v}</span></div>`;
+      const years = p.created ? Math.floor((Date.now() - new Date(p.created.split("/").reverse().join("-")).getTime()) / 31557600000) : null;
+      const basic = `<div class="sec" style="margin-top:6px"><h2>Informações básicas</h2></div><div class="panel">
+        ${kv("Nome", esc(p.name))}${kv("Criado em", p.created ? esc(p.created) + (years ? ` <small class="mut">· há ${years} anos</small>` : "") : null)}
+        ${kv("Tempo jogado", fmt(p.hours) + " h")}${kv("Mastery Rank", fmt(p.mr))}
+        ${kv("Clã", p.guild ? esc(p.guild.name) + (p.guild.tier_name ? ` <small class="mut">· ${esc(p.guild.tier_name)}</small>` : "") : null)}
+        ${kv("Pickups totais", fmt(p.pickups))}${kv("Mortes", fmt(p.deaths))}${kv("Revives", fmt(p.revives))}
+        ${kv("Créditos ganhos", fmt(p.income))}${kv("Cipher médio", p.avg_cipher != null ? String(p.avg_cipher).replace(".", LANG === "en" ? "." : ",") + "s" : null)}</div>`;
+      const maxAb = Math.max(1, ...(p.abilities || []).map(a => a.used));
+      const abilities = (p.abilities || []).length ? `<div class="sec"><h2>Habilidades mais usadas</h2></div><div class="list">${p.abilities.slice(0, 10).map(a =>
+        `<div class="row"><span class="t" style="flex:none;width:min(210px,48%)">${esc(a.name)}${a.frame ? `<br><small class="mut">${esc(a.frame)}</small>` : ""}</span><div class="bar" style="flex:1"><i style="width:${Math.max(2, a.used / maxAb * 100)}%"></i></div><span class="n" style="width:84px;text-align:right">${fmt(a.used)}</span></div>`).join("")}</div>` : "";
+      const al = p.alignment, alLab = !al || al.value == null ? null : (al.value <= -0.34 ? "Lua" : al.value >= 0.34 ? "Sol" : "Neutro") + (al.wisdom != null ? ` <small class="mut">· Sabedoria ${fmt(al.wisdom)}</small>` : "");
+      const sc = p.scores || {}, pv = p.pvp || {};
+      const extras = `<div class="sec"><h2>Extras da conta</h2></div><div class="panel">
+        ${kv("Alinhamento", alLab)}${kv("Marcas de morte ativas", fmt(p.death_marks))}
+        ${kv("Focus diário restante", p.daily_focus_left != null ? fmt(p.daily_focus_left) : null)}
+        ${kv("Desafios registrados", fmt(p.challenges))}${kv("Rank de Conclave", pv.rank != null ? fmt(pv.rank) : null)}
+        ${kv("Lunaro (V/D)", (pv.lunaro_wins || pv.lunaro_losses) ? `${fmt(pv.lunaro_wins)} / ${fmt(pv.lunaro_losses)}` : null)}
+        ${kv("Gols no Lunaro", pv.lunaro_goals ? fmt(pv.lunaro_goals) : null)}
+        ${kv("Circuito do Dojo", sc.dojo_obstacle ? fmt(sc.dojo_obstacle) : null)}
+        ${kv("Caliber Chicks", sc.caliber_chicks ? fmt(sc.caliber_chicks) : null)}
+        ${kv("Ollie's Crash Course", sc.ollies ? fmt(sc.ollies) : null)}
+        ${kv("Corrida K-Drive (pistas)", sc.races ? fmt(sc.races) : null)}</div>`;
+      b.innerHTML = basic + `<div class="sec"><h2>Resumo</h2></div><div class="grid g-stats">
         ${st("Missões concluídas", fmt(p.missions.done), `${fmt(p.missions.failed)} falhas · ${fmt(p.missions.quit)} abandonadas`)}
         ${st("Kills", fmt(p.kills), `${fmt(p.headshots)} headshots`)}
         ${st("Mortes", fmt(p.deaths), kd ? `${kd.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} kills por morte` : "")}
@@ -273,7 +381,9 @@ VIEWS.conta = async el => {
         ${st("Revives", fmt(p.revives), `${fmt(p.heal)} de cura`)}
         ${st("Itens com XP", fmt(p.mastered_items), `${fmt(p.destroyed)} objetos destruídos`)}
         ${st("Ciphers", fmt(p.ciphers), `${fmt(p.ciphers_failed)} falhos`)}
-        ${st("Scans", fmt(p.scans), `${fmt(p.fish)} peixes · ${fmt(p.pickups)} pickups`)}</div>
+        ${st("Scans", fmt(p.scans), `${fmt(p.fish)} peixes · ${fmt(p.pickups)} pickups`)}
+        ${st("Kills corpo a corpo", fmt(p.melee_kills), p.kills ? Math.round(p.melee_kills / p.kills * 100) + "% das kills" : "")}</div>
+        ${abilities}
         ${p.loadout.length ? `<div class="sec"><h2>Loadout equipado</h2></div><div class="list">${list(p.loadout, x => x.slot)}</div>` : ""}
         <div class="grid g-2" style="margin-top:10px">
           <div><div class="sec" style="margin-top:6px"><h2>Warframes mais usados</h2></div><div class="list">${list(p.top_frames, x => `${fmt(x.hours)} h · ${fmt(x.kills)} kills`)}</div></div>
@@ -283,7 +393,7 @@ VIEWS.conta = async el => {
           <div class="panel"><h3 style="margin-bottom:8px">Intrínsecos do Drifter</h3>${bars(p.drifter)}</div></div>
         ${(() => { if (!p.daily.length) return ""; const used = p.daily.filter(x => x.left < x.cap), full = p.daily.length - used.length;
           return `<div class="sec"><h2>Standing diário disponível</h2></div>` + (used.length ? `<div class="list">${used.map(x => `<div class="row"><span class="t" style="flex:none;width:min(190px,45%)">${esc(x.name)}</span><div class="bar" style="flex:1"><i style="width:${Math.min(100, x.left / x.cap * 100)}%"></i></div><span class="n" style="width:110px;text-align:right">${fmt(x.left)}<small class="mut"> / ${fmt(x.cap)}</small></span></div>`).join("")}</div>` : "") +
-          `<p class="mut" style="margin:6px 2px 0;font-size:12.5px">${full ? `${full} de ${p.daily.length} sindicatos com o standing do dia cheio (${fmt(p.daily[0].cap)} cada).` : "Todo o standing de hoje já foi usado."}</p>`; })()}`;
+          `<p class="mut" style="margin:6px 2px 0;font-size:12.5px">${full ? `${full} de ${p.daily.length} sindicatos com o standing do dia cheio (${fmt(p.daily[0].cap)} cada).` : "Todo o standing de hoje já foi usado."}</p>`; })()}${extras}`;
     },
     equip: (b, p) => {
       const kinds = ["Warframe", "Primária", "Secundária", "Melee", "Companheiro", "Sentinela", "Arma de sentinela", "Archwing", "Necramech", "Railjack", "Amp", "Outro"];
@@ -917,6 +1027,10 @@ VIEWS.config = async el => {
   const TTL = [[3, "3 horas"], [6, "6 horas"], [12, "12 horas"], [24, "24 horas (padrão)"], [72, "3 dias"], [168, "7 dias"]];
   const PRES = [["online", "Online"], ["ingame", "Em jogo"], ["invisible", "Invisível"], ["", "Desligado"]];
   el.innerHTML = `${head("Configurações", "Dados do jogo, preços e perfil do mercado")}
+    <div class="sec"><h2>Idioma</h2></div>
+    <div class="mbox"><div class="tabs" id="cf-lang" style="margin:0">
+      <span class="pill ${LANG === "pt" ? "on" : ""}" data-l="pt">Português</span>
+      <span class="pill ${LANG === "en" ? "on" : ""}" data-l="en">English</span></div></div>
     <div class="sec"><h2>Dados do jogo</h2></div><div class="mbox" id="cfg-data"></div>
     <div class="sec"><h2>Preços do warframe.market</h2></div>
     <div class="mbox"><label class="cfl">Renovar os preços a cada</label>
@@ -930,6 +1044,8 @@ VIEWS.config = async el => {
       <div class="mut cfh" id="cf-pst"></div>
       <div class="mut cfh">O app mantém a conexão aberta e renova o status sozinho enquanto estiver aberto ou em segundo plano. Se o Android encerrar o app, o status cai.</div>` : '<div class="mut">Entre na sua conta na aba <b>Mercado</b> para controlar o status.</div>'}</div>
     <div class="mut" style="font-size:12px;margin:14px 0">App ${esc(APP_VERSION)}</div>`;
+  $("#cf-lang").onclick = e => { const t = e.target.closest("[data-l]"); if (!t || t.dataset.l === LANG) return;
+    try { localStorage.setItem("wf_lang", t.dataset.l); } catch {} location.reload(); };
   renderUserBar($("#cfg-data"));
   $("#cf-ttl").onchange = async e => { try { await post("/api/settings", { price_ttl_h: +e.target.value }); window.SET.price_ttl_h = +e.target.value; } catch (er) { alert(er.message); } };
   $("#cf-refresh").onclick = async () => { try { const r = await post("/api/market/refresh"); $("#cf-rmsg").textContent = `${fmt(r.queued)} preços na fila de renovação`; } catch (er) { $("#cf-rmsg").textContent = er.message; } };
