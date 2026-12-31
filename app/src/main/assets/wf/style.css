@@ -115,6 +115,9 @@ select.inp{padding-right:8px;cursor:pointer}
 .row .ico{width:36px;height:36px;border-radius:8px}.row .ico .mono-l{font-size:14px}
 .row .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .n{font-weight:600;font-variant-numeric:tabular-nums}
+.kvrow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:9px 14px;border-bottom:1px solid var(--line)}
+.kvrow:last-child{border-bottom:0}.kvrow .k{flex:none;color:var(--mut)}
+.kvrow .v{text-align:right;min-width:0;overflow-wrap:anywhere;font-weight:600}
 .row .bar{width:34%;max-width:260px}
 .rar{width:8px;height:8px;border-radius:50%;flex:none;background:var(--dim)}
 .rar.common{background:var(--common)}.rar.uncommon{background:var(--uncommon)}.rar.rare,.rar.legendary{background:var(--rare);box-shadow:0 0 8px var(--rare)}
