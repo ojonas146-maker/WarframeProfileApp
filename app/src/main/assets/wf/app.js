@@ -50,6 +50,9 @@ const I18N = {
   "unidades no inventário": "units in inventory", "Boosters ativos": "Active boosters",
   "Nenhum booster ativo no momento.": "No active boosters right now.", "itens no rank máximo": "items at max rank",
   "Clã vinculada": "Clan linked", "Conta criada em": "Account created on",
+  "Artilharia": "Gunnery", "Pilotagem": "Piloting", "Tatica": "Tactical", "Engenharia": "Engineering",
+  "Comando": "Command", "Combate": "Combat", "Resistencia": "Endurance", "Oportunidade": "Opportunity",
+  "Todo o standing de hoje já foi usado.": "All of today's standing has been used.",
 };
 const I18N_RE = [
   [/^Conta criada em (.+)$/, "Account created on $1"],
@@ -66,7 +69,9 @@ const I18N_RE = [
   [/^Mostrar mais \(([\d.,]+)\)$/, "Show more ($1)"],
   [/^([\d.,]+) itens$/, "$1 items"],
   [/^([\d.,]+) inimigos · ([\d.,]+) kills no total$/, "$1 enemies · $2 kills total"],
-  [/^há ([\d.,]+) anos$/, "$1 years ago"],
+  [/^· há ([\d.,]+) anos$/, "· $1 years ago"],
+  [/^([\d.,]+) de ([\d.,]+) sindicatos com o standing do dia cheio \(([\d.,]+) cada\)\.$/, "$1 of $2 syndicates with full daily standing ($3 each)."],
+  [/^· Sabedoria ([\d.,]+)$/, "· Wisdom $1"],
 ];
 let _i18nBusy = false;
 function applyI18n(root = document.body) {
@@ -350,7 +355,7 @@ VIEWS.conta = async el => {
   const TAB = {
     resumo: (b, p) => {
       const kd = p.deaths ? p.kills / p.deaths : null, mt = p.missions.done + p.missions.failed + p.missions.quit;
-      const kv = (l, v) => v == null || v === "" ? "" : `<div class="row"><span class="t">${l}</span><span class="n">${v}</span></div>`;
+      const kv = (l, v) => v == null || v === "" ? "" : `<div class="kvrow"><span class="k">${l}</span><span class="v">${v}</span></div>`;
       const years = p.created ? Math.floor((Date.now() - new Date(p.created.split("/").reverse().join("-")).getTime()) / 31557600000) : null;
       const basic = `<div class="sec" style="margin-top:6px"><h2>Informações básicas</h2></div><div class="panel">
         ${kv("Nome", esc(p.name))}${kv("Criado em", p.created ? esc(p.created) + (years ? ` <small class="mut">· há ${years} anos</small>` : "") : null)}
