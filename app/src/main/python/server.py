@@ -971,6 +971,17 @@ def enemy_name(path):
     nm = re.sub(r"\s*(\d{4})$", r" (\1)", nm)
     return nm or (parts[-1] if parts else "?"), fac
 
+_abilities = {}
+def abilities_db():
+    """data/abilities.json: uniqueName da habilidade -> {n: nome, f: warframe}."""
+    if "db" not in _abilities:
+        p = BASE / "data" / "abilities.json"
+        try:
+            _abilities["db"] = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            _abilities["db"] = {}
+    return _abilities["db"]
+
 def pv_summary(j):
     res = (j.get("Results") or [{}])[0]
     S = j.get("Stats") or {}
@@ -1009,6 +1020,14 @@ def pv_summary(j):
         for it in (inv.get(key) or [])[:1]:
             loadout.append(dict(_item(it.get("ItemType", "")), slot=lab))
     gname = _clean(res.get("GuildName") or S.get("GuildName"))
+    adb = abilities_db()
+    abilities = []
+    for a in sorted(S.get("Abilities") or [], key=lambda x: -(x.get("used") or 0))[:20]:
+        ent = adb.get(a.get("type", "")) or {}
+        frame = re.sub(r" Prime$", "", ent.get("f") or "")
+        abilities.append({"name": ent.get("n") or pretty(a.get("type", "")), "frame": frame, "used": a.get("used", 0)})
+    al = res.get("Alignment") or {}
+    ciphers = S.get("CiphersSolved", 0)
     return {
         "name": _clean(res.get("DisplayName")), "mr": mr,
         "hours": round((S.get("TimePlayedSec") or 0) / 3600),
@@ -1025,6 +1044,19 @@ def pv_summary(j):
         "enemies": foes[:150], "loadout": loadout, "daily": daily,
         "intrinsics": {lab: skills.get(k, 0) for k, lab in INTRINSICS.items()},
         "drifter": {lab: skills.get(k, 0) for k, lab in DRIFTER.items()},
+        "avg_cipher": round((S.get("CipherTime") or 0) / ciphers, 1) if ciphers else None,
+        "abilities": abilities,
+        "alignment": {"value": al.get("Alignment"), "wisdom": al.get("Wisdom")} if al else None,
+        "death_marks": len(res.get("DeathMarks") or []),
+        "daily_focus_left": res.get("DailyFocus"),
+        "challenges": len(res.get("ChallengeProgress") or []),
+        "pvp": {"rank": S.get("Rank"), "rating": S.get("Rating"),
+                "lunaro_wins": S.get("PVPSpeedballWins", 0), "lunaro_losses": S.get("PVPSpeedballLosses", 0),
+                "lunaro_goals": S.get("PVPSpeedballGoals", 0), "lunaro_saves": S.get("PVPSpeedballSaves", 0)},
+        "scores": {"dojo_obstacle": S.get("DojoObstacleScore"), "caliber_chicks": S.get("CaliberChicksScore"),
+                   "ollies": S.get("OlliesCrashCourseScore"), "mech_survival": S.get("MechSurvivalScoreMax"),
+                   "fomorian": S.get("FomorianEventScore"), "zephyr": S.get("ZephyrScore"),
+                   "races": len(S.get("Races") or {})},
     }
 
 def pv_res(pid):
